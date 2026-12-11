@@ -1,0 +1,10 @@
+[Unit]
+Description=Renew local WordPress certificate
+After=docker.service
+
+[Service]
+Type=oneshot
+User=ohonovskyi
+WorkingDirectory=/home/ohonovskyi/wordpress-ohonovskyi
+ExecStart="/home/ohonovskyi/wordpress-ohonovskyi/issue-cert.sh"
+ExecStartPost=+/usr/bin/docker exec webserver-ohonovskyi nginx -s reload

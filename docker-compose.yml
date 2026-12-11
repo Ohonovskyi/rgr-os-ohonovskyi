@@ -1,0 +1,58 @@
+services:
+  db-ohonovskyi:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+    volumes:
+      - dbdata:/var/lib/mysql
+    networks: [app-network]
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          MYSQL_PWD="$${MYSQL_PASSWORD}" mysql --protocol=TCP -h 127.0.0.1
+          -u "$${MYSQL_USER}" "$${MYSQL_DATABASE}" -e "SELECT 1" >/dev/null 2>&1
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+  wordpress-ohonovskyi:
+    image: wordpress:php8.3-fpm-alpine
+    restart: unless-stopped
+    depends_on:
+      db-ohonovskyi:
+        condition: service_healthy
+    environment:
+      WORDPRESS_DB_HOST: db-ohonovskyi:3306
+      WORDPRESS_DB_NAME: ${MYSQL_DATABASE}
+      WORDPRESS_DB_USER: ${MYSQL_USER}
+      WORDPRESS_DB_PASSWORD: ${MYSQL_PASSWORD}
+    volumes:
+      - wordpress:/var/www/html
+    networks: [app-network]
+
+  webserver-ohonovskyi:
+    image: nginx:stable-alpine
+    container_name: webserver-ohonovskyi
+    restart: unless-stopped
+    depends_on: [wordpress-ohonovskyi]
+    ports:
+      - "127.0.0.1:80:80"
+      - "127.0.0.1:443:443"
+    volumes:
+      - wordpress:/var/www/html:ro
+      - ./nginx-conf:/etc/nginx/conf.d:ro
+    networks: [app-network]
+
+volumes:
+  dbdata:
+  wordpress:
+
+networks:
+  app-network:
+    driver: bridge
